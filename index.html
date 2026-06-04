@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Бараа Удирдах Систем</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body { font-family: sans-serif; margin: 0; padding: 20px; background: #0f172a; color: #f8fafc; }
+        .container { max-width: 1200px; margin: 40px auto; background: #1e293b; padding: 30px; border-radius: 12px; }
+        h2 { text-align: center; color: #38bdf8; }
+        form { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 25px; }
+        input, button { padding: 12px; border-radius: 6px; background: #0f172a; color: white; border: 1px solid #334155; flex: 1; min-width: 140px; }
+        button { background: #10b981; font-weight: bold; cursor: pointer; border: none; max-width: 120px; }
+        button:hover { background: #059669; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; border-bottom: 1px solid #334155; text-align: left; }
+        th { background: #334155; color: #38bdf8; }
+        .delete-btn { background: #ef4444; border: none; padding: 6px 12px; border-radius: 4px; color: white; cursor: pointer; }
+        .delete-btn:hover { background: #dc2626; }
+        #statusBox { padding: 10px; background: #334155; margin-bottom: 15px; border-radius: 6px; color: #38bdf8; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📦 Бараа Бүртгэл & Удирдлагын Систем</h2>
+    
+    <div id="statusBox">Систем ачаалж байна...</div>
+
+    <form id="productForm">
+        <input type="text" id="pName" placeholder="Барааны нэр" required>
+        <input type="text" id="pType" placeholder="Төрөл" required>
+        <input type="number" id="pCode" placeholder="Код" required>
+        <input type="number" id="pPrice" placeholder="Нэгж үнэ" required>
+        <input type="number" id="pVat" placeholder="НӨАТ" required>
+        <input type="number" id="pStock" placeholder="Тооллого" required>
+        <button type="submit">Нэмэх</button>
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Барааны нэр</th>
+                <th>Төрөл</th>
+                <th>Код</th>
+                <th>Нэгж үнэ</th>
+                <th>НӨАТ</th>
+                <th>Барааны тооллого</th>
+                <th>Үйлдэл</th>
+            </tr>
+        </thead>
+        <tbody id="inventoryTableBody">
+            <tr><td colspan="7" style="text-align: center; color: #94a3b8;">Уншиж байна...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    // Connection configs pointing to your live instance
+    const SUPABASE_URL = "https://gybhoexgcjxdlrjbhizg.supabase.co"; 
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5YmhvZXhnY2p4ZGxyamJoaXpnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA1NDc2NzksImV4cCI6MjA5NjEyMzY3OX0.Zo0_CeMztNdK3scal1F7C9UNUl54DxXpdOuqgT3n2ww";
+    
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const productForm = document.getElementById('productForm');
+    const tableBody = document.getElementById('inventoryTableBody');
+    const statusBox = document.getElementById('statusBox');
+
+    // 1. Read data rows out of the public table
+    async function fetchProducts() {
+        try {
+            const { data, error } = await supabase.from('products').select('*').order('id', { ascending: false });
+            if (error) {
+                statusBox.style.color = "#ef4444";
+                statusBox.innerText = "Алдаа: " + error.message;
+                return;
+            }
+            statusBox.style.color = "#38bdf8";
+            statusBox.innerText = "Холболт амжилттай! Нийт бараа: " + (data ? data.length : 0);
+            renderTable(data);
+        } catch (err) {
+            statusBox.innerText = "Алдаа гарлаа: " + err.message;
+        }
+    }
+
+    // 2. Output records cleanly directly to the table rows
+    function renderTable(products) {
+        tableBody.innerHTML = '';
+        if(!products || products.length === 0) {
+            tableBody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#94a3b8;">Бараа олдсонгүй. Формоор бараа нэмнэ үү.</td></tr>';
+            return;
+        }
+
+        products.forEach(product => {
+            const row = `
+                <tr>
+                    <td><strong>${product['Барааны нэр'] || '—'}</strong></td>
+                    <td>${product['Төрөл'] || '—'}</td>
+                    <td>${product['код'] || '0'}</td>
+                    <td>${Number(product['нэгж үнэ'] || 0).toLocaleString()} ₮</td>
+                    <td>${Number(product['НӨАТ'] || 0).toLocaleString()} ₮</td>
+                    <td>${product['Барааны тооллого'] || '0'} ширхэг</td>
+                    <td><button class="delete-btn" onclick="deleteProduct(${product.id})">Устгах</button></td>
+                </tr>
+            `;
+            tableBody.innerHTML += row;
+        });
+    }
+
+    // 3. Post user data directly into your schema
+    productForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        statusBox.innerText = "Хадгалж байна...";
+        
+        const payload = {
+            'Барааны нэр': document.getElementById('pName').value,
+            'Төрөл': document.getElementById('pType').value,
+            'код': parseInt(document.getElementById('pCode').value),
+            'нэгж үнэ': parseFloat(document.getElementById('pPrice').value),
+            'НӨАТ': parseFloat(document.getElementById('pVat').value),
+            'Барааны тооллого': parseInt(document.getElementById('pStock').value)
+        };
+
+        const { error } = await supabase.from('products').insert([payload]);
+        if (error) {
+            alert("Алдаа гарлаа: " + error.message);
+            statusBox.innerText = "Алдаа: " + error.message;
+        } else {
+            productForm.reset();
+            fetchProducts(); 
+        }
+    });
+
+    // 4. Delete operation mapped securely by unique row IDs
+    window.deleteProduct = async function(id) {
+        if(confirm('Устгах уу?')) {
+            await supabase.from('products').delete().eq('id', id);
+            fetchProducts();
+        }
+    }
+
+    fetchProducts();
+</script>
+
+</body>
+</html>
